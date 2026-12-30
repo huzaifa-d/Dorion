@@ -3,7 +3,7 @@
 
   const targetName = 'Alex'
   const label = CSS.escape(`${targetName} (direct message)`)
-  const selector = `#app-mount [class^="privateChannels_"] [class*="interactive_"]:has(> a[aria-label="${label}"])`
+  const selector = `#app-mount [class^="privateChannels_"] [class*="interactive_"]:has(> a:is([aria-label="${label}"], [aria-label^="${label},"]))`
   const options = { capture: true, passive: true }
   let active = null
   let target = null

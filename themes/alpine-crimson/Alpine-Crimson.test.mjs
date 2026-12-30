@@ -5,7 +5,10 @@ import { runInNewContext } from 'node:vm'
 
 const source = await readFile(new URL('./Alpine-Crimson.js', import.meta.url), 'utf8')
 
-function fixture() {
+function fixture(ariaLabel = 'Alex (direct message)') {
+  const matches = selector => selector.includes(`[aria-label="${ariaLabel}"]`) ||
+    (ariaLabel.startsWith('Alex (direct message),') &&
+      selector.includes('[aria-label^="Alex (direct message),"]'))
   const eventTarget = () => ({
     listeners: new Map(),
     addEventListener(type, handler) {
@@ -28,7 +31,7 @@ function fixture() {
       this.attributes = new Map()
     }
     closest(selector) {
-      return selector.includes('Alex (direct message)') ? this.row : null
+      return matches(selector) ? this.row : null
     }
     contains(element) {
       return element === this || element?.row === this
@@ -46,7 +49,7 @@ function fixture() {
   let currentRow = null
   const document = {
     ...eventTarget(), documentElement: {},
-    querySelector: selector => selector.includes('Alex (direct message)') ? currentRow : null,
+    querySelector: selector => matches(selector) ? currentRow : null,
   }
   const window = eventTarget()
   const observers = []
@@ -156,4 +159,21 @@ test('marks the configured row before hover and follows delayed mount and replac
   f.replaceRow(replacement)
   assert.equal(replacement.attributes.has('data-alpine-halo-target'), true)
   assert.equal(f.row.attributes.has('data-alpine-halo-active'), false)
+})
+
+test('marks and follows a conversation whose accessible label includes its status', () => {
+  const f = fixture('Alex (direct message), Offline')
+  assert.equal(f.row.attributes.has('data-alpine-halo-target'), true)
+  f.move()
+  assert.equal(f.row.attributes.has('data-alpine-halo-active'), true)
+  assert.equal(f.row.style.get('--alpine-halo-x'), '30px')
+})
+
+test('does not mark similarly named conversations or unrelated accessible labels', () => {
+  for (const label of ['Alexandra (direct message), Offline', 'Alex (direct message) unrelated']) {
+    const f = fixture(label)
+    assert.equal(f.row.attributes.has('data-alpine-halo-target'), false)
+    f.move()
+    assert.equal(f.row.attributes.has('data-alpine-halo-active'), false)
+  }
 })
